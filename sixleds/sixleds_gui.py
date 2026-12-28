@@ -43,7 +43,7 @@ class SixledsScheduleWindow(QtWidgets.QDialog):
 
         self.comboSchedule = QtWidgets.QComboBox()
         self.comboSchedule.currentTextChanged.connect(self.OnScheduleChanged)
-        for schedule, details in self.parent.SCHEDULES.items():
+        for schedule in self.parent.SCHEDULES:
             self.comboSchedule.addItem(schedule)
 
         self.buttonBox = QtWidgets.QDialogButtonBox(
@@ -66,14 +66,16 @@ class SixledsScheduleWindow(QtWidgets.QDialog):
         self.setLayout(self.layout)
         self.setWindowTitle("Schedule Editor")
 
-    def OnScheduleChanged(self, page):
+    def OnScheduleChanged(self, schedule):
         self.textPages.setText("")
         self.textStart.setText("0001010000")
         self.textEnd.setText("9912302359")
-        if(page in self.parent.SCHEDULES.keys() and "pages" in self.parent.SCHEDULES[page]):
-            self.textPages.setText(self.parent.SCHEDULES[page]["pages"])
-            self.textStart.setText(self.parent.SCHEDULES[page]["start"])
-            self.textEnd.setText(self.parent.SCHEDULES[page]["end"])
+        value = self.parent.ld.getsched(schedule)
+        if(value != None):
+            # empty pages = schedule disabled
+            if(value.active): self.textPages.setText(value.PP)
+            self.textStart.setText(value.st.sched())
+            self.textEnd.setText(value.en.sched())
 
     def OnSend(self):
         selectedSchedule = self.comboSchedule.currentText()
@@ -85,9 +87,6 @@ class SixledsScheduleWindow(QtWidgets.QDialog):
                 end=self.textEnd.text()
             )
         self.parent.ld.pushchanges()
-        self.parent.SCHEDULES[selectedSchedule]['pages'] = self.textPages.text()
-        self.parent.SCHEDULES[selectedSchedule]['start'] = self.textStart.text()
-        self.parent.SCHEDULES[selectedSchedule]['end'] = self.textEnd.text()
         self.close()
 
     def OnClose(self):
@@ -430,7 +429,7 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
     PRODUCT_ICON_PATH = "/usr/share/pixmaps/sixleds"
 
     PAGES          = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
-    SCHEDULES      = {"A":{}, "B":{}, "C":{}, "D":{}, "E":{}}
+    SCHEDULES      = ["A", "B", "C", "D", "E"]
     BRIGHTNESS     = ["A", "B", "C", "D"]
     GRAPHIC_BLOCKS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
     GRAPHIC_NUMS   = ["1", "2", "3", "4", "5", "6", "7", "8"]

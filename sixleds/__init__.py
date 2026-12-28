@@ -572,6 +572,9 @@ class sixleds():
                 sched: oschedule(pages, start, end)
             })
         else:
+            if sched not in self.schedules:
+                # not known locally, but may exist on the device: allow to delete it
+                self.schedules[sched] = oschedule()
             self.schedules[sched].activate(active)
             if pages != '':
                 o = self.schedules[sched]
@@ -582,6 +585,9 @@ class sixleds():
     def getline(self, page, line='1'):
         if(line in self.lines and page in self.lines[line]):
             return self.lines[line][page]
+
+    def getsched(self, sched):
+        return self.schedules.get(sched)
 
     def show(self):
         """Show the Configuration"""
