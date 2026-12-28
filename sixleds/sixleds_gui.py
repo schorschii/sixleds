@@ -430,11 +430,62 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
     PRODUCT_ICON_PATH = "/usr/share/pixmaps/sixleds"
 
     PAGES          = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
-    TIMES          = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
     SCHEDULES      = {"A":{}, "B":{}, "C":{}, "D":{}, "E":{}}
     BRIGHTNESS     = ["A", "B", "C", "D"]
     GRAPHIC_BLOCKS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
     GRAPHIC_NUMS   = ["1", "2", "3", "4", "5", "6", "7", "8"]
+    LEADING_FX     = {
+        'A': 'Immediate',
+        'B': 'Xopen',
+        'C': 'Curtain Up',
+        'D': 'Curtain Down',
+        'E': 'Scroll Left',
+        'F': 'Scroll Right',
+        'G': 'Vopen',
+        'H': 'Vclose',
+        'I': 'Scroll Up',
+        'J': 'Scroll Down',
+        'K': 'Hold',
+        'L': 'Snow',
+        'M': 'Twinkle',
+        'N': 'Block Move',
+        'P': 'Random'
+    }
+    SPEEDS         = {
+        4: '1 Slow',
+        3: '2',
+        2: '3',
+        1: '4 Fast'
+    }
+    DISPLAY_FX     = {
+        'A': 'Normal',
+        'B': 'Blinking',
+        'C': 'Song 1',
+        'D': 'Song 2',
+        'E': 'Song 3'
+    }
+    # A = 0.5 sec, B = 1 sec, C = 2 sec ... Z = 25 sec
+    WAIT_TIMES     = {'A': '0.5 sec', **{chr(ord('A')+i): str(i)+' sec' for i in range(1, 26)}}
+    CLOSING_FX     = {
+        'A': 'Immediate',
+        'B': 'Xopen',
+        'C': 'Curtain Up',
+        'D': 'Curtain Down',
+        'E': 'Scroll Left',
+        'F': 'Scroll Right',
+        'G': 'Vopen',
+        'H': 'Vclose',
+        'I': 'Scroll Up',
+        'J': 'Scroll Down',
+        'K': 'Hold'
+    }
+    # speed -> display effect -> display method char
+    DISPLAY_METHOD_MATRIX = {
+        1 : { "A":"A", "B":"B", "C":"C", "D":"D", "E":"E" },
+        2 : { "A":"Q", "B":"R", "C":"S", "D":"T", "E":"U" },
+        3 : { "A":"a", "B":"b", "C":"c", "D":"d", "E":"e" },
+        4 : { "A":"q", "B":"r", "C":"s", "D":"t", "E":"u" },
+    }
 
     serialPorts    = []
     serialPort     = "/dev/ttyUSB0"
@@ -530,92 +581,6 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
         pasteAction.setShortcut('Ctrl+D')
         pasteAction.triggered.connect(self.OnDelete)
         editMenu.addAction(pasteAction)
-
-        # Page Menu
-        pageMenu = mainMenu.addMenu('&Page')
-
-        self.leadingFxMenu = pageMenu.addMenu('&Leading Effect')
-        leadingFxActionGroup = QtGui.QActionGroup(self)
-        leadingFxActionGroup.setExclusive(True)
-        leadingFx = {
-            'A': 'Immediate',
-            'B': 'Xopen',
-            'C': 'Curtain Up',
-            'D': 'Curtain Down',
-            'E': 'Scroll Left',
-            'F': 'Scroll Right',
-            'G': 'Vopen',
-            'H': 'Vclose',
-            'I': 'Scroll Up',
-            'J': 'Scroll Down',
-            'K': 'Hold',
-            'L': 'Snow',
-            'M': 'Twinkle',
-            'N': 'Block Move',
-            'P': 'Random'
-        }
-        for key, value in leadingFx.items():
-            actionButton = leadingFxActionGroup.addAction(QtGui.QAction(value, self, checkable=True))
-            actionButton.triggered.connect(partial(self.OnSetLeadingFx, key, actionButton))
-            actionButton.fxCode = key
-            self.leadingFxMenu.addAction(actionButton)
-
-        self.speedMenu = pageMenu.addMenu('&Move Speed')
-        speedActionGroup = QtGui.QActionGroup(self)
-        speedActionGroup.setExclusive(True)
-        speed = {
-            4: '1 Slow',
-            3: '2',
-            2: '3',
-            1: '4 Fast'
-        }
-        for key, value in speed.items():
-            actionButton = speedActionGroup.addAction(QtGui.QAction(value, self, checkable=True))
-            actionButton.triggered.connect(partial(self.OnSetSpeed, key, actionButton))
-            actionButton.fxCode = key
-            self.speedMenu.addAction(actionButton)
-
-        self.displayFxMenu = pageMenu.addMenu('&Display Effect')
-        displayFxActionGroup = QtGui.QActionGroup(self)
-        displayFxActionGroup.setExclusive(True)
-        displayFx = {
-            'A': 'Normal',
-            'B': 'Blinking',
-            'C': 'Song 1',
-            'D': 'Song 2',
-            'E': 'Song 3'
-        }
-        for key, value in displayFx.items():
-            actionButton = displayFxActionGroup.addAction(QtGui.QAction(value, self, checkable=True))
-            actionButton.triggered.connect(partial(self.OnSetDisplayFx, key, actionButton))
-            actionButton.fxCode = key
-            self.displayFxMenu.addAction(actionButton)
-
-        actionButton = QtGui.QAction('Display &Time...', self)
-        actionButton.triggered.connect(self.OnSetDisplayTime)
-        pageMenu.addAction(actionButton)
-
-        self.closingFxMenu = pageMenu.addMenu('&Closing Effect')
-        closingFxActionGroup = QtGui.QActionGroup(self)
-        closingFxActionGroup.setExclusive(True)
-        closingFx = {
-            'A': 'Immediate',
-            'B': 'Xopen',
-            'C': 'Curtain Up',
-            'D': 'Curtain Down',
-            'E': 'Scroll Left',
-            'F': 'Scroll Right',
-            'G': 'Vopen',
-            'H': 'Vclose',
-            'I': 'Scroll Up',
-            'J': 'Scroll Down',
-            'K': 'Hold'
-        }
-        for key, value in closingFx.items():
-            actionButton = closingFxActionGroup.addAction(QtGui.QAction(value, self, checkable=True))
-            actionButton.triggered.connect(partial(self.OnSetClosingFx, key, actionButton))
-            actionButton.fxCode = key
-            self.closingFxMenu.addAction(actionButton)
 
         # Insert Menu
         insertMenu = mainMenu.addMenu('&Insert')
@@ -732,6 +697,31 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
         font.setPointSize(14)
         self.textField.setFont(font)
         self.textField.textChanged.connect(self.OnTextChanged)
+
+        # Page Settings
+        self.comboLeadingFx = self.CreateComboBox(self.LEADING_FX, self.OnSetLeadingFx)
+        self.comboSpeed = self.CreateComboBox(self.SPEEDS, self.OnSetSpeed)
+        self.comboDisplayFx = self.CreateComboBox(self.DISPLAY_FX, self.OnSetDisplayFx)
+        self.comboWaitTime = self.CreateComboBox(self.WAIT_TIMES, self.OnSetWaitTime)
+        self.comboClosingFx = self.CreateComboBox(self.CLOSING_FX, self.OnSetClosingFx)
+        self.UpdatePageSettings()
+
+        settingsLayout = QtWidgets.QFormLayout()
+        settingsLayout.setContentsMargins(0, 0, 0, 0)
+        settingsLayout.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        settingsLayout.addRow("&Leading Effect:", self.comboLeadingFx)
+        settingsLayout.addRow("&Move Speed:", self.comboSpeed)
+        settingsLayout.addRow("&Display Effect:", self.comboDisplayFx)
+        settingsLayout.addRow("Display &Time:", self.comboWaitTime)
+        settingsLayout.addRow("Cl&osing Effect:", self.comboClosingFx)
+
+        pageLayout = QtWidgets.QVBoxLayout()
+        pageLayout.setContentsMargins(0, 0, 0, 0)
+        pageLayout.addWidget(self.textField, 1)
+        pageLayout.addLayout(settingsLayout)
+        pageWidget = QtWidgets.QWidget()
+        pageWidget.setLayout(pageLayout)
+
         self.listBox = QtWidgets.QListWidget()
         self.listBox.currentTextChanged.connect(self.OnPageChanged)
         for page in self.PAGES: self.listBox.addItem(page)
@@ -739,7 +729,7 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
 
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         splitter.addWidget(self.listBox)
-        splitter.addWidget(self.textField)
+        splitter.addWidget(pageWidget)
         splitter.setStretchFactor(0, 2)
         splitter.setStretchFactor(1, 8)
 
@@ -786,6 +776,22 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
         # Show Donation Note
         self.statusBar.showMessage("If you like sixleds please consider making a donation to support further development ("+__website__+").")
 
+    def CreateComboBox(self, items, callback):
+        comboBox = QtWidgets.QComboBox()
+        for key, value in items.items():
+            comboBox.addItem(value, key)
+        # "activated" is only emitted on user interaction, not when loading a page
+        comboBox.activated.connect(lambda index: callback(comboBox.itemData(index)))
+        return comboBox
+
+    def UpdatePageSettings(self):
+        # values which are not offered in the GUI (e.g. set via CLI) are shown as empty selection
+        self.comboLeadingFx.setCurrentIndex(self.comboLeadingFx.findData(self.leadingFx))
+        self.comboSpeed.setCurrentIndex(self.comboSpeed.findData(self.speed))
+        self.comboDisplayFx.setCurrentIndex(self.comboDisplayFx.findData(self.displayFx))
+        self.comboWaitTime.setCurrentIndex(self.comboWaitTime.findData(self.waitTime))
+        self.comboClosingFx.setCurrentIndex(self.comboClosingFx.findData(self.laggingFx))
+
     def UpdatePortAndDeviceText(self):
         self.portAction.setText('Port: '+self.serialPort)
         self.deviceAction.setText('Device: '+str(self.deviceId))
@@ -820,83 +826,15 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
             self.textField.setPlainText(value.MM)
 
             self.leadingFx = value.FX
-            for item in self.leadingFxMenu.actions():
-                if(value.FX == item.fxCode):
-                    item.setChecked(True)
-
             self.displayMethod = value.MX
-            if(value.MX == 'A'):
-                self.speed = 4
-                self.displayFx = 'A'
-            elif(value.MX == 'B'):
-                self.speed = 4
-                self.displayFx = 'B'
-            elif(value.MX == 'C'):
-                self.speed = 4
-                self.displayFx = 'C'
-            elif(value.MX == 'D'):
-                self.speed = 4
-                self.displayFx = 'D'
-            elif(value.MX == 'E'):
-                self.speed = 4
-                self.displayFx = 'E'
-            elif(value.MX == 'Q'):
-                self.speed = 3
-                self.displayFx = 'A'
-            elif(value.MX == 'R'):
-                self.speed = 3
-                self.displayFx = 'B'
-            elif(value.MX == 'S'):
-                self.speed = 3
-                self.displayFx = 'C'
-            elif(value.MX == 'T'):
-                self.speed = 3
-                self.displayFx = 'D'
-            elif(value.MX == 'U'):
-                self.speed = 3
-                self.displayFx = 'E'
-            elif(value.MX == 'a'):
-                self.speed = 2
-                self.displayFx = 'A'
-            elif(value.MX == 'b'):
-                self.speed = 2
-                self.displayFx = 'B'
-            elif(value.MX == 'c'):
-                self.speed = 2
-                self.displayFx = 'C'
-            elif(value.MX == 'd'):
-                self.speed = 2
-                self.displayFx = 'D'
-            elif(value.MX == 'e'):
-                self.speed = 2
-                self.displayFx = 'E'
-            elif(value.MX == 'q'):
-                self.speed = 1
-                self.displayFx = 'A'
-            elif(value.MX == 'r'):
-                self.speed = 1
-                self.displayFx = 'B'
-            elif(value.MX == 's'):
-                self.speed = 1
-                self.displayFx = 'C'
-            elif(value.MX == 't'):
-                self.speed = 1
-                self.displayFx = 'D'
-            elif(value.MX == 'u'):
-                self.speed = 1
-                self.displayFx = 'E'
-
-            for item in self.speedMenu.actions():
-                if(self.speed == item.fxCode):
-                    item.setChecked(True)
-            for item in self.displayFxMenu.actions():
-                if(self.displayFx == item.fxCode):
-                    item.setChecked(True)
-
+            for speed, methods in self.DISPLAY_METHOD_MATRIX.items():
+                for displayFx, method in methods.items():
+                    if(method == value.MX):
+                        self.speed = speed
+                        self.displayFx = displayFx
+            self.waitTime = value.WX
             self.laggingFx = value.FY
-            for item in self.closingFxMenu.actions():
-                if(value.FY == item.fxCode):
-                    item.setChecked(True)
+            self.UpdatePageSettings()
 
     def OnCut(self, e):
         self.textField.cut()
@@ -960,35 +898,24 @@ class SixledsMainWindow(QtWidgets.QMainWindow):
     def OnInsertCmd(self, cmd, e):
         self.textField.insertPlainText(cmd)
 
-    def OnSetDisplayTime(self, e):
-        if(self.SetupConnection()):
-            item, ok = QtWidgets.QInputDialog.getItem(self, "Display Time", "Please select the display (wait) time.", self.TIMES, self.TIMES.index(self.waitTime), False)
-            if ok and item:
-                self.waitTime = item
-
-    def OnSetLeadingFx(self, fx, menuItem, e):
+    def OnSetLeadingFx(self, fx):
         self.leadingFx = fx
 
-    def OnSetSpeed(self, speed, menuItem, e):
+    def OnSetSpeed(self, speed):
         self.speed = speed
         self.CalcDisplayMethod()
 
-    def OnSetDisplayFx(self, fx, menuItem, e):
+    def OnSetDisplayFx(self, fx):
         self.displayFx = fx
         self.CalcDisplayMethod()
 
     def CalcDisplayMethod(self):
-        DISPLAY_METHOD_MATRIX = {
-            1 : { "A":"A", "B":"B", "C":"C", "D":"D", "E":"E" },
-            2 : { "A":"Q", "B":"R", "C":"S", "D":"T", "E":"U" },
-            3 : { "A":"a", "B":"b", "C":"c", "D":"d", "E":"e" },
-            4 : { "A":"q", "B":"r", "C":"s", "D":"t", "E":"u" },
-        }
-        self.displayMethod = "Q" # fallback to default
-        if(self.speed in DISPLAY_METHOD_MATRIX and self.displayFx in DISPLAY_METHOD_MATRIX[self.speed]):
-            self.displayMethod = DISPLAY_METHOD_MATRIX[self.speed][self.displayFx]
+        self.displayMethod = self.DISPLAY_METHOD_MATRIX[self.speed][self.displayFx]
 
-    def OnSetClosingFx(self, fx, menuItem, e):
+    def OnSetWaitTime(self, waitTime):
+        self.waitTime = waitTime
+
+    def OnSetClosingFx(self, fx):
         self.laggingFx = fx
 
     def SetupConnection(self, message=True):
