@@ -334,7 +334,7 @@ class opage():
         character
             The value of self.WX
         """
-        if len(WX) == 1 and WX in 'ABCDEFGHIJKLMNOPQRSUVWXYZ' and WX != self.WX:
+        if len(WX) == 1 and WX in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' and WX != self.WX:
             self.WX = WX
             self.modified()
         return self.WX
