@@ -69,6 +69,30 @@ sixleds-cli --port /dev/ttyUSB0 --set-default A
 sixleds-cli
 ```
 
+### Dynamic Content (Shell Commands)
+Text in backticks is executed as shell command when sending the page and is replaced with the output of the command. This works in the GUI and in the CLI. Example page content:
+```
+Time: `date +%H:%M` Load: `cut -d " " -f 1 /proc/loadavg`
+```
+
+When setting such a page via command line, use single quotes. Otherwise, your shell already replaces the backticks before sixleds can see them.
+```
+sixleds-cli --port /dev/ttyUSB0 --set-page A --content 'Load: `cut -d " " -f 1 /proc/loadavg`'
+```
+
+The display only stores the output, so it does not update by itself. Use `--update-commands` to execute the commands of all saved pages again and send these pages to the display. Pages without backticks are not touched. For example, add this line via `crontab -e` to update the display every 5 minutes:
+```
+*/5 * * * * sixleds-cli --port /dev/ttyUSB0 --update-commands >/dev/null
+```
+
+Please note:
+- The cron job must run as the same user who saved the pages, and with the same device ID (`--id`), because the pages are read from `~/.config/sixleds/config-<ID>.conf`.
+- Cron uses a minimal `PATH`. Use the full path to `sixleds-cli` and to your own scripts if they are not found.
+- Commands are executed with your user rights. Only use commands you trust.
+- Line breaks in the output are replaced by spaces, and characters the display does not support by `?`. The output can contain magic strings, e.g. `<CB>` for red text.
+- Error messages (stderr) are not displayed. Commands are aborted after 30 seconds and then replaced with an empty text.
+- Commands cannot contain backticks themselves, use `$(...)` instead. A single backtick without a counterpart is displayed as is.
+
 ## Development
 ### Build Process
 ```

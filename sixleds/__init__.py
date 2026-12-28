@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os, sys, serial, logging
+import re, signal, subprocess
 from time import sleep, localtime, strftime
 from datetime import datetime
 import _pickle as pickle
@@ -212,6 +213,8 @@ class opage():
     WX = ''
     FY = ''
     changed = True
+    commandRegex = re.compile('`([^`]+)`')
+    commandTimeout = 30 # seconds
     ttable ={
         ord('€'): '<U00>', ord('↑'): '<U01>', ord('↓'): '<U02>', ord('˥'): '<U03>',
         ord('˦'): '<U04>', ord('˨'): '<U05>', ord('˩'): '<U06>', ord('└'): '<U07>',
@@ -397,17 +400,58 @@ class opage():
         self.changed = changed
         return r
 
-    def packet(self):
+    def hascommands(self):
+        """Check if the message contains shell commands in backticks"""
+        return self.commandRegex.search(self.MM) is not None
+
+    def runcommand(self, command):
+        """Execute a shell command and return its output as single line
+
+        Parameters
+        ------
+        command: string
+            The command to execute
+
+        Return
+        ------
+        string:
+            the standard output, without chars which the display can not show
+        """
+        logging.info('Execute: ' + command)
+        proc = subprocess.Popen(command, shell=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            encoding=None if platform.system() == 'Windows' else 'utf-8', errors='replace', text=True,
+            start_new_session=True) # own process group, to be able to kill child processes too
+        try:
+            output, _ = proc.communicate(timeout=self.commandTimeout)
+        except subprocess.TimeoutExpired:
+            logging.warning('Command timed out: ' + command)
+            if hasattr(os, 'killpg'): os.killpg(proc.pid, signal.SIGKILL)
+            else: proc.kill()
+            return ''
+        if proc.returncode != 0:
+            logging.warning('Command exited with code ' + str(proc.returncode) + ': ' + command)
+        output = ' '.join(output.split())
+        return ''.join(c if 32 <= ord(c) < 127 or ord(c) in self.ttable else '?' for c in output)
+
+    def packet(self, execute=True):
         """Returns the formatted packet to send to the screen.
 
         The packet does not contain the line, page identifier or checksum
+
+        Parameters
+        ------
+        execute: bool, default=True
+            Replace shell commands in backticks with their output
 
         Return
         ------
         string:
             formatted packet string
         """
-        return '<F' + self.FX + '><M' + self.MX + '><W' + self.WX + '><F' + self.FY + '>' + self.MM.translate(self.ttable)
+        message = self.MM
+        if execute:
+            message = self.commandRegex.sub(lambda match: self.runcommand(match.group(1)), message)
+        return '<F' + self.FX + '><M' + self.MX + '><W' + self.WX + '><F' + self.FY + '>' + message.translate(self.ttable)
 
 
 class sixleds():
@@ -595,7 +639,7 @@ class sixleds():
             print('### LINE ' + linenum + ' ###')
             for pagenum, page in line.items():
                 m = 'M ' if page.changed else '  '
-                print(m + '(' + pagenum + ') ' + page.packet())
+                print(m + '(' + pagenum + ') ' + page.packet(execute=False))
         print('### SCHEDULES ###')
         for schednum, sched in sorted(self.schedules.items()):
             a = 'A ' if sched.active else 'N '
@@ -613,6 +657,13 @@ class sixleds():
         changes = 0
         changed = 0
 
+        # compile pages first, so that the display is not turned off while executing commands
+        packets = {}
+        for linenum, line in self.lines.items():
+            for pagenum, page in line.items():
+                if page.modified(False) or reset:
+                    packets[(linenum, pagenum)] = page.packet()
+
         # reset display if requested
         if reset: self.send('<D*>')
 
@@ -623,9 +674,9 @@ class sixleds():
         # update pages
         for linenum, line in  self.lines.items():
             for pagenum, page in sorted(line.items()):
-                if page.modified(False) or reset:
+                if (linenum, pagenum) in packets:
                     changes += 1
-                    if self.send('<L' + linenum + '><P' + pagenum + '>' + page.packet()):
+                    if self.send('<L' + linenum + '><P' + pagenum + '>' + packets[(linenum, pagenum)]):
                         logging.info("page " + pagenum + " OK - " + page.MM)
                         changed += 1
                     else:
@@ -664,6 +715,35 @@ class sixleds():
         if changed > 0:
             logging.info('Changes Pushed')
             self.confput()
+
+    def updatecommands(self):
+        """Execute the commands of all pages containing backticks and send these pages to the display
+
+        The config is intentionally not written, since the messages itself do not change.
+        This avoids overwriting changes made in the meantime by another instance (e.g. the GUI).
+
+        Return
+        ------
+        bool
+            True on success (or if there is nothing to update), False on failure
+        """
+        packets = []
+        for linenum, line in self.lines.items():
+            for pagenum, page in sorted(line.items()):
+                if page.hascommands():
+                    packets.append('<L' + linenum + '><P' + pagenum + '>' + page.packet())
+        if not packets:
+            logging.info('No pages with commands found')
+            return True
+
+        success = True
+        self.send("<BE>")
+        sleep(0.1)
+        for packet in packets:
+            if not self.send(packet): success = False
+        sleep(0.1)
+        self.send("<BF>")
+        return success
 
     def defaultrunpage(self, page=''):
         """The default page to display if no schedules are ser"""

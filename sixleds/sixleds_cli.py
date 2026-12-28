@@ -27,6 +27,8 @@ Operational Paramaters (disables the interactive shell):
  --set-time               : write time to device RTC
  --delete-all             : delete all contents on the device
  --send                   : send raw command to device
+ --update-commands        : re-execute the shell commands (in backticks) of all saved pages
+                            and send these pages to the device, e.g. for use as cron job
 
  --set-page <PAGE>      : change content of page where <PAGE> is A..Z, requires --content parameter
  --content <CONTENT>    : payload to set to the page
@@ -101,6 +103,9 @@ Your pages can contain the following functional strings:
 
 <Uxx> : European Caracter (00..7F)
 
+`command` : Insert output of the shell command
+            (executed when sending the page, refresh with --update-commands)
+
 Leading Effect Characters:
  A : Immediate     B : Xopen        C : Curtain Up
  D : Curtain Down  E : Scroll Left  F : Scroll Right
@@ -148,6 +153,7 @@ Display Method Characters:
     parser.add_argument("--set-default", default="", type=str)
     parser.add_argument("--set-time", action="store_true")
     parser.add_argument("--delete-all", action="store_true")
+    parser.add_argument("--update-commands", action="store_true")
     parser.add_argument("--set-page", default="", type=str)
     parser.add_argument("--leading-fx", default="E", type=str)
     parser.add_argument("--lagging-fx", default="E", type=str)
@@ -203,6 +209,11 @@ Display Method Characters:
         exit(0)
     elif(args.delete_all):
         ld.send('<D*>')
+        exit(0)
+    elif(args.update_commands):
+        if(not ld.updatecommands()):
+            print("Error: Device did not confirm all pages!")
+            exit(1)
         exit(0)
     elif(args.set_page != "" and args.content != ""):
         ld.updateline(args.set_page, args.content, '1', args.leading_fx, args.display_fx, args.wait_time, args.lagging_fx)
